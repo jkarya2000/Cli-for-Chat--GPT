@@ -1,0 +1,32 @@
+{
+  "name": "chatgpt-github-cli",
+  "version": "1.0.0",
+  "description": "GitHub CLI and MCP integration for ChatGPT",
+  "type": "module",
+  "bin": {
+    "github": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc && node -e \"require('node:fs').chmodSync('dist/cli/index.js', 0o755)\"",
+    "dev": "tsx src/index.ts",
+    "cli": "tsx src/cli/index.ts",
+    "mcp": "tsx src/mcp/server.ts",
+    "dev:worker": "wrangler dev",
+    "deploy:worker": "wrangler deploy",
+    "test": "npm run build && node --test tests/*.test.js",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.0.0",
+    "commander": "^14.0.0",
+    "dotenv": "^16.4.7",
+    "octokit": "^5.0.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "wrangler": "^4.177.0"
+  }
+}

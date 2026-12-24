@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chatgpt-github-cli-mcp",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_STORE",
+      "id": "REPLACE_WITH_OAUTH_STORE_KV_NAMESPACE_ID"
+    }
+  ],
+  "vars": {
+    "MCP_ALLOWED_HOSTS": "",
+    "MCP_ALLOWED_ORIGINS": "",
+    "ENABLE_GITHUB_WRITES": "false"
+  }
+}
