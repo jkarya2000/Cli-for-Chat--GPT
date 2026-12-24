@@ -1,0 +1,117 @@
+name: Deploy MCP Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      worker_hostname:
+        description: Exact workers.dev hostname, without scheme or path
+        required: true
+        type: string
+      oauth_store_id:
+        description: Cloudflare KV namespace ID bound as OAUTH_STORE
+        required: true
+        type: string
+      allowed_origins:
+        description: Comma-separated MCP client origin hostnames (optional)
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-mcp-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test project
+        run: npm test
+
+      - name: Configure Worker hostname and KV namespace
+        env:
+          WORKER_HOSTNAME: ${{ inputs.worker_hostname }}
+          OAUTH_STORE_ID: ${{ inputs.oauth_store_id }}
+          ALLOWED_ORIGINS: ${{ inputs.allowed_origins }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile, writeFile } from "node:fs/promises";
+
+          const hostnamePattern =
+            /^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(?:\.(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))*$/;
+          const hostname = process.env.WORKER_HOSTNAME?.trim();
+          const namespaceId = process.env.OAUTH_STORE_ID?.trim();
+          const origins = (process.env.ALLOWED_ORIGINS ?? "")
+            .split(",")
+            .map((origin) => origin.trim())
+            .filter(Boolean);
+
+          if (!hostname || !hostnamePattern.test(hostname)) {
+            throw new Error("worker_hostname must be a DNS hostname without scheme or path.");
+          }
+          if (!namespaceId || !/^[a-f0-9]{32}$/i.test(namespaceId)) {
+            throw new Error("oauth_store_id must be a 32-character Cloudflare KV namespace ID.");
+          }
+          if (origins.some((origin) => !hostnamePattern.test(origin))) {
+            throw new Error("allowed_origins must contain comma-separated hostnames only.");
+          }
+
+          const configPath = "wrangler.jsonc";
+          const config = JSON.parse(await readFile(configPath, "utf8"));
+          const namespace = config.kv_namespaces?.find(
+            (binding) => binding.binding === "OAUTH_STORE",
+          );
+          if (!namespace) throw new Error("OAUTH_STORE binding is missing.");
+
+          namespace.id = namespaceId;
+          config.vars = {
+            ...config.vars,
+            MCP_ALLOWED_HOSTS: hostname,
+            MCP_ALLOWED_ORIGINS: origins.join(","),
+            ENABLE_GITHUB_WRITES: "false",
+          };
+          await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+          NODE
+
+      - name: Validate Cloudflare Worker bundle
+        run: npx wrangler deploy --dry-run
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Set GitHub OAuth and dashboard secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_OAUTH_CLIENT_ID: ${{ secrets.GITHUB_OAUTH_CLIENT_ID }}
+          GITHUB_OAUTH_CLIENT_SECRET: ${{ secrets.GITHUB_OAUTH_CLIENT_SECRET }}
+          MCP_DASHBOARD_TOKEN: ${{ secrets.MCP_DASHBOARD_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GITHUB_OAUTH_CLIENT_ID"
+          test -n "$GITHUB_OAUTH_CLIENT_SECRET"
+          test -n "$MCP_DASHBOARD_TOKEN"
+          printf '%s' "$GITHUB_OAUTH_CLIENT_ID" | npx wrangler secret put GITHUB_OAUTH_CLIENT_ID
+          printf '%s' "$GITHUB_OAUTH_CLIENT_SECRET" | npx wrangler secret put GITHUB_OAUTH_CLIENT_SECRET
+          printf '%s' "$MCP_DASHBOARD_TOKEN" | npx wrangler secret put MCP_DASHBOARD_TOKEN
+
+      - name: Deploy Worker
+        run: npm run deploy:worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
