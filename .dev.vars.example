@@ -1,0 +1,6 @@
+GITHUB_OAUTH_CLIENT_ID=your_github_oauth_app_client_id
+GITHUB_OAUTH_CLIENT_SECRET=your_github_oauth_app_client_secret
+MCP_DASHBOARD_TOKEN=replace_with_a_long_random_secret
+MCP_ALLOWED_HOSTS=127.0.0.1,localhost
+MCP_ALLOWED_ORIGINS=
+ENABLE_GITHUB_WRITES=false
