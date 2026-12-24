@@ -104,6 +104,18 @@ In ChatGPT, add a custom connector using `https://<worker-host>/mcp` and choose 
 
 For local Worker development, copy `.dev.vars.example` to `.dev.vars`, fill in the OAuth credentials and dashboard token, and set `MCP_ALLOWED_HOSTS=127.0.0.1,localhost`. Bind a local or development KV namespace as described above, then run `npm run dev:worker`.
 
+### Deploy through GitHub Actions
+
+The **Deploy MCP Worker** workflow can deploy without sharing credentials in chat. Add these repository **Actions secrets** under **Settings → Secrets and variables → Actions**:
+
+- `CLOUDFLARE_API_TOKEN` with permission to edit Workers and KV namespaces
+- `CLOUDFLARE_ACCOUNT_ID`
+- `GITHUB_OAUTH_CLIENT_ID`
+- `GITHUB_OAUTH_CLIENT_SECRET`
+- `MCP_DASHBOARD_TOKEN`
+
+Create the `OAUTH_STORE` KV namespace in the same Cloudflare account. In **Actions → Deploy MCP Worker → Run workflow**, enter the exact Worker hostname, the namespace ID, and the optional allowed-origin hostnames. The workflow tests the project, validates the Worker bundle, uploads the OAuth secrets, keeps GitHub write tools disabled, and deploys. Set the GitHub OAuth App callback URL to `https://<worker-host>/oauth/github/callback` before users connect.
+
 ## Security
 
 - Never commit GitHub OAuth credentials, personal access tokens, dashboard credentials, or `.dev.vars`.
